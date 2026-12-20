@@ -70,6 +70,7 @@ header p svg{width:20px;height:18px;vertical-align:-2px;fill:#d5eedd;stroke:#d5e
 .dur{color:#ffd84a!important}
 .fly{position:fixed;left:-15px;top:-15px;width:30px;height:30px;z-index:5000;pointer-events:none}
 .prix{display:flex;align-items:center;gap:8px;font-size:26px;font-weight:600}.prix .coin{width:34px}.prix small{font-size:15px;font-weight:500;color:#5d6266}
+.det{font-size:15px;color:#5d6266;margin-top:-6px}
 .mini em{display:none}
 .lift{box-shadow:0 10px 18px #0006,0 0 4px #0003}
 #ring{border:2.5px solid #b57bea;box-shadow:0 0 10px #b57bea,inset 0 0 8px #b57bea88;pointer-events:none;z-index:400;opacity:0;transition:opacity .12s}
@@ -459,7 +460,7 @@ const bonus=d=>d[0]=='c'?'c':d[1]==S.N?'x':'y';
 const addPlace=(s,k)=>{if(k=='c'){if(s.cols.length==s.N)s.cols.push({d:[],u:[]})}else s[k]=1};
 function buy(d,s){
  const k=bonus(d),what=k=='c'?'une colonne':'une place étoile';
- if(P.coins<PRIX){box(`<h2>Pas assez de pièces</h2><p>Il te manque ${PRIX-P.coins} pièces pour acheter ${what}. Tu en gagnes à chaque partie terminée : 50, ou 100 sur un niveau difficile ou un défi du jour.</p>`,[['Continuer',null,1]]);return}
+ if(P.coins<PRIX){box(`<h2>Pas assez de pièces</h2><p>Il te manque ${PRIX-P.coins} pièces pour acheter ${what}. Chaque partie terminée rapporte ${BASE} pièces, plus 1 par coup restant et 1 tous les ${PTS} points de score.</p>`,[['Continuer',null,1]]);return}
  box(`<h2>Acheter ${what} ?</h2><p>${k=='c'?"Une colonne vide de plus, pour poser n'importe quelle carte.":'Une case de plus pour poser une carte étoile.'} Elle reste ouverte jusqu'à la fin de la partie.</p><p class="prix">${COIN}${PRIX} <small>sur ${P.coins}</small></p>`,
   [['Acheter',()=>{
    // valable aussi pour les coups annulés : la place payée n'est jamais perdue
@@ -469,6 +470,9 @@ function buy(d,s){
    if(s&&legal(S,s,d))doMove(s,d);
   },1],['Non merci']]);
 }
+// Gain d'une partie : base + coups restants (hors coups ajoutés, rien en « coups illimités ») + 1 pièce tous les 20 points
+const BASE=15,PTS=20;
+const gain=S=>{const c=P.nolim?0:Math.max(0,S.lim-S.mv),p=Math.floor((S.sc||0)/PTS);return{c,p,t:BASE+c+p}};
 let cShown=null,cT;
 function coins(){
  if(cShown==null||cShown>P.coins||calm.matches)cShown=P.coins;
@@ -609,9 +613,9 @@ function box(html,acts){
 }
 const close=()=>{$('veil').hidden=true};
 function won(){
- if(!S.paid){S.paid=1;P.wins++;P.streak=S.extra?0:P.streak+1;P.rec=Math.max(P.rec,P.streak);if(S.day)P.days[S.day]=1;else P.max=Math.max(P.max,S.L+1);S.won=S.two||S.day?100:50;P.coins+=S.won;save();setTimeout(earn,650)}
+ if(!S.paid){S.paid=1;P.wins++;P.streak=S.extra?0:P.streak+1;P.rec=Math.max(P.rec,P.streak);if(S.day)P.days[S.day]=1;else P.max=Math.max(P.max,S.L+1);S.gain=gain(S);S.won=S.gain.t;P.coins+=S.won;save();setTimeout(earn,650)}
  hist=[];const n=S.mv,W=S;beep(523,659,784,1047);
- setTimeout(()=>S===W&&box(`<div class="fan"><span>6×2</span><span></span><span>9+3</span><span>12</span></div><h2>${S.day?'Défi':'Niveau '+S.L} réussi</h2><p>Score ${S.sc||0}, en ${n} coups. Série en cours : ${P.streak}.</p>${S.won?`<p class="prix">${COIN}+${S.won} <small>pièces gagnées</small></p>`:''}`,S.day?[['Retour aux niveaux',back,1],['Voir le calendrier',cal]]:[['Niveau suivant',()=>start(S.L+1),1],['Rejouer ce niveau',()=>start(S.L)]]),2050);
+ setTimeout(()=>S===W&&box(`<div class="fan"><span>6×2</span><span></span><span>9+3</span><span>12</span></div><h2>${S.day?'Défi':'Niveau '+S.L} réussi</h2><p>Score ${S.sc||0}, en ${n} coups. Série en cours : ${P.streak}.</p>${S.won?`<p class="prix">${COIN}+${S.won} <small>pièces gagnées</small></p>${S.gain?`<p class="det">Partie ${BASE} + coups restants ${S.gain.c} + score ${S.gain.p}</p>`:''}`:''}`,S.day?[['Retour aux niveaux',back,1],['Voir le calendrier',cal]]:[['Niveau suivant',()=>start(S.L+1),1],['Rejouer ce niveau',()=>start(S.L)]]),2050);
 }
 function lost(){
  const L=S;setTimeout(()=>{if(S!==L)return;box('<h2>Plus de coups</h2><p>Il te reste des cartes à ranger. Tu peux continuer gratuitement ; seule ta série repartira de zéro.</p>',[['Ajouter 10 coups',()=>{S.extra+=10;paint();save()},1],['Annuler le dernier coup',undo],['Recommencer',restart]])},350);
@@ -622,7 +626,7 @@ function rules(next){
 <li>Envoie dessus tous les calculs qui donnent ce résultat. Paquet complet, la case se libère.</li>
 <li>Dans les colonnes, empile les calculs de <b>même résultat</b> pour découvrir les cartes cachées.</li>
 <li>Une colonne vide accepte n'importe quelle carte.</li>
-<li>Chaque partie terminée rapporte des pièces. Avec ${PRIX} pièces, touche un <b>+</b> pour acheter une place.</li>
+<li>Une partie terminée rapporte ${BASE} pièces, plus 1 par coup restant et 1 tous les ${PTS} points. Avec ${PRIX} pièces, touche un <b>+</b> pour acheter une place.</li>
 <li>Sur un niveau difficile, la pioche ouvre 2 cartes à la fois.</li></ul>
 <p>Glisse les cartes, ou touche la carte puis sa destination.</p>`,[["C'est parti",()=>{P.seen=true;save();next&&next()},1]]);
 }
