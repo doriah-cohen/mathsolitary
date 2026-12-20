@@ -58,7 +58,7 @@ header p svg{width:20px;height:18px;vertical-align:-2px;fill:#d5eedd;stroke:#d5e
 .down b,.down em,.down small{display:none}
 .down i{display:block;position:absolute;inset:calc(var(--w)*.035);border-radius:calc(var(--w)*.09);
  background:conic-gradient(from 45deg,#6daaff 25%,#62a0f8 0 50%,#6daaff 0 75%,#62a0f8 0) 50% 50%/calc(var(--w)*.31) calc(var(--w)*.37)}
-.flip{transition:transform .3s cubic-bezier(.22,.75,.3,1)}
+.flip{transition:none}
 .down i,.flip i{display:block;position:absolute;z-index:2;inset:0;border:calc(var(--w)*.035) solid #fff;border-radius:inherit;
  background:conic-gradient(from 45deg,#6daaff 25%,#62a0f8 0 50%,#6daaff 0 75%,#62a0f8 0) 50% 50%/calc(var(--w)*.31) calc(var(--w)*.37) padding-box}
 .coin{fill:none;stroke:none}
@@ -313,13 +313,18 @@ function banner(n){
  e.id='ban';e.style.left=G.W/2+'px';e.style.top=G.y1+G.h*.45+'px';e.innerHTML=svg(k)+`<div>${t}</div><span class="pts">Score +${n}</span>`;fx.append(e);late(e,k=='cible'?16:0,k=='cible'?-14:-8);
  e.animate(calm.matches?[{opacity:1},{opacity:1}]:[{scale:.2},{scale:1.13,offset:.09},{scale:1,offset:.17},{scale:1,offset:.84},{scale:1.08,offset:.91},{scale:0}],{duration:1300,fill:'both'}).onfinish=()=>e.remove();
 }
-function flipUp(e){
+// Retournement en vol : la carte tourne en 3D pendant qu'elle glisse (ou sur place dans une colonne).
+// Glissement sur « translate », rotation sur « transform » : sur la même propriété, l'un bloquerait l'autre.
+const slide=(e,dx,dy,ms)=>{if(dx||dy)e.animate([{translate:`${dx}px ${dy}px`},{translate:'0px 0px'}],{duration:ms,easing:'cubic-bezier(.3,.2,.2,1)',composite:'add'})};
+function flipUp(e,ms,dx,dy){
  if(calm.matches)return;
- // glisse face cachée, se referme puis s'ouvre : dos et largeur suivent la même horloge
- const t={duration:340,easing:'linear'};e._fl=performance.now()+345;e.classList.add('flip');
- e.animate([{scale:'1 1'},{scale:'1 1',offset:.34,easing:'cubic-bezier(.45,0,.9,.6)'},{scale:'.02 1',offset:.6,easing:'cubic-bezier(.1,.5,.4,1)'},{scale:'1 1'}],t);
- e.firstChild.animate([{opacity:1},{opacity:1,offset:.6},{opacity:0,offset:.6},{opacity:0}],{...t,fill:'forwards'});
- setTimeout(()=>{if(performance.now()>=e._fl-5){e.classList.remove('flip');e.firstChild.getAnimations().forEach(a=>a.cancel())}},350);
+ const t={duration:ms,easing:'cubic-bezier(.35,.1,.25,1)'},r=(a,s)=>`perspective(700px) scale(${s}) rotateY(${a}deg)`,i=e.firstChild;
+ e._fl=performance.now()+ms;e.classList.add('flip');
+ slide(e,dx,dy,ms);
+ e.animate([{transform:r(0,1)},{transform:r(-90,1.12),offset:.45},{transform:r(90,1.12),offset:.45},{transform:r(0,1)}],{...t,composite:'add'});
+ i.getAnimations().forEach(a=>a.cancel());
+ i.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0,offset:.45},{opacity:0}],{...t,fill:'forwards'});
+ setTimeout(()=>{if(performance.now()>=e._fl-5){e.classList.remove('flip');i.getAnimations().forEach(a=>a.cancel())}},ms+8);
 }
 function score(){
  const t=S.sc||0;clearInterval(scT);
@@ -356,7 +361,7 @@ const put=(e,x,y,z)=>{
  if(e._x==x&&e._y==y&&e._z===z)return;
  const far=e._x!=null&&e.classList.contains('card')&&Math.hypot(x-e._x,y-e._y)>20;e._x=x;e._y=y;e._z=z;
  // au-dessus des autres pendant le trajet, puis retour à sa place dans la pile
- if(far){const base=z,tok=e._tok={};setTimeout(()=>{if(e._tok===tok&&e._z===base)e.style.zIndex=base},310);z+=300}else e._tok=null;e.style.transform=`translate(${x}px,${y}px)`;e.style.zIndex=z};
+ if(far){const base=z,tok=e._tok={};setTimeout(()=>{if(e._tok===tok&&e._z===base)e.style.zIndex=base},460);z+=300}else e._tok=null;e.style.transform=`translate(${x}px,${y}px)`;e.style.zIndex=z};
 function paint(){
  const W=board.clientWidth,H=board.clientHeight,N=S.N,M=N+S.side,gap=W*(M==6?.0245:M==5?.04:.062);
  const w=Math.floor(Math.max(44,Math.min((W*.934-(M-1)*gap)/M,H*.215/1.35))),h=Math.round(w*1.35);
@@ -374,9 +379,11 @@ function paint(){
  for(const[p,e]of holes){put(e,p[0]=='s'?X(M-1):p[0]=='f'?FX(p[1]):X(p[1]),p[0]=='s'?y0:p[0]=='f'?FY(p[1]):y2,0);
   e.classList.toggle('add',!isOpen(S,p));
   if(p[0]=='s')e.querySelector('path').setAttribute('d',S.st.length+wasteN(S)?'M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5':'M7 7l10 10M17 7L7 17')}
- const show=(id,x,y,z,cls,loc)=>{const e=els[id],c=S.C[id];put(e,x,y,z);
+ const show=(id,x,y,z,cls,loc)=>{const e=els[id],c=S.C[id],dx=(e._x??x)-x,dy=(e._y??y)-y;put(e,x,y,z);
+  // décalée par la carte suivante alors qu'elle tourne encore : elle rejoint sa place en douceur
+  if(e._fl>performance.now()&&!calm.matches)slide(e,dx,dy,240);
   const k='card '+(c.cat?'cat ':'')+cls+(e._fl>performance.now()&&!cls.includes('down')?' flip':'');if(e.className!=k)e.className=k;e.dataset.p=loc.join();
-  const dn=cls.includes('down');if(e._dn&&!dn)flipUp(e);e._dn=dn;e.tabIndex=dn&&loc[0]!='s'?-1:0;
+  const dn=cls.includes('down');if(e._dn&&!dn)flipUp(e,loc[0]=='w'?440:380,dx,dy);e._dn=dn;e.tabIndex=dn&&loc[0]!='s'?-1:0;
   e.setAttribute('aria-label',dn?(loc[0]=='s'?'Piocher':'Carte cachée'):c.cat?'Résultat '+c.t:c.t);
   if(c.cat)e.children[3].textContent='0/'+c.n};
  const live=new Set();
