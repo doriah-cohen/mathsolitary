@@ -460,7 +460,7 @@ const bonus=d=>d[0]=='c'?'c':d[1]==S.N?'x':'y';
 const addPlace=(s,k)=>{if(k=='c'){if(s.cols.length==s.N)s.cols.push({d:[],u:[]})}else s[k]=1};
 function buy(d,s){
  const k=bonus(d),what=k=='c'?'une colonne':'une place étoile';
- if(P.coins<PRIX){box(`<h2>Pas assez de pièces</h2><p>Il te manque ${PRIX-P.coins} pièces pour acheter ${what}. Chaque partie terminée rapporte ${BASE} pièces, plus 1 tous les 2 coups restants et 1 tous les ${PTS} points de score.</p>`,[['Continuer',null,1]]);return}
+ if(P.coins<PRIX){box(`<h2>Pas assez de pièces</h2><p>Il te manque ${PRIX-P.coins} pièces pour acheter ${what}. Chaque partie terminée rapporte ${BASE} pièces, plus jusqu'à ${NOTE} selon la part de coups qu'il te reste (la moitié de tes coups : ${NOTE/2}), et 1 tous les ${PTS} points de score.</p>`,[['Continuer',null,1]]);return}
  box(`<h2>Acheter ${what} ?</h2><p>${k=='c'?"Une colonne vide de plus, pour poser n'importe quelle carte.":'Une case de plus pour poser une carte étoile.'} Elle reste ouverte jusqu'à la fin de la partie.</p><p class="prix">${COIN}${PRIX} <small>sur ${P.coins}</small></p>`,
   [['Acheter',()=>{
    // valable aussi pour les coups annulés : la place payée n'est jamais perdue
@@ -470,9 +470,10 @@ function buy(d,s){
    if(s&&legal(S,s,d))doMove(s,d);
   },1],['Non merci']]);
 }
-// Gain d'une partie : base + moitié des coups restants, arrondie vers le haut (hors coups ajoutés, rien en « coups illimités ») + 1 pièce tous les 20 points
-const BASE=10,PTS=20;
-const gain=S=>{const c=P.nolim?0:Math.ceil(Math.max(0,S.lim-S.mv)/2),p=Math.floor((S.sc||0)/PTS);return{c,p,t:BASE+c+p}};
+// Gain d'une partie : base + part des coups restants, en note sur 20 arrondie vers le haut
+// (coups ajoutés exclus, rien en « coups illimités ») + 1 pièce tous les 20 points
+const BASE=10,PTS=20,NOTE=20;
+const gain=S=>{const c=P.nolim||!S.lim?0:Math.ceil(NOTE*Math.max(0,S.lim-S.mv)/S.lim),p=Math.floor((S.sc||0)/PTS);return{c,p,t:BASE+c+p}};
 let cShown=null,cT;
 function coins(){
  if(cShown==null||cShown>P.coins||calm.matches)cShown=P.coins;
@@ -626,7 +627,7 @@ function rules(next){
 <li>Envoie dessus tous les calculs qui donnent ce résultat. Paquet complet, la case se libère.</li>
 <li>Dans les colonnes, empile les calculs de <b>même résultat</b> pour découvrir les cartes cachées.</li>
 <li>Une colonne vide accepte n'importe quelle carte.</li>
-<li>Une partie terminée rapporte ${BASE} pièces, plus 1 tous les 2 coups restants et 1 tous les ${PTS} points. Avec ${PRIX} pièces, touche un <b>+</b> pour acheter une place.</li>
+<li>Une partie terminée rapporte ${BASE} pièces, plus jusqu'à ${NOTE} selon la part de coups qu'il te reste (la moitié : ${NOTE/2}), et 1 tous les ${PTS} points. Avec ${PRIX} pièces, touche un <b>+</b> pour acheter une place.</li>
 <li>Sur un niveau difficile, la pioche ouvre 2 cartes à la fois.</li></ul>
 <p>Glisse les cartes, ou touche la carte puis sa destination.</p>`,[["C'est parti",()=>{P.seen=true;save();next&&next()},1]]);
 }
