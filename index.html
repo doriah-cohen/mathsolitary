@@ -63,7 +63,7 @@ header p svg{width:20px;height:18px;vertical-align:-2px;fill:#d5eedd;stroke:#d5e
  background:conic-gradient(from 45deg,#6daaff 25%,#62a0f8 0 50%,#6daaff 0 75%,#62a0f8 0) 50% 50%/calc(var(--w)*.31) calc(var(--w)*.37) padding-box}
 .coin{fill:none;stroke:none}
 .pr{position:absolute;left:50%;bottom:-5px;translate:-50% 0;display:none;align-items:center;gap:2px;background:#0077f5;border-radius:9px;font-size:13px;font-weight:600;line-height:17px;padding-right:6px}
-.hole .pr .coin{width:18px;margin-left:-3px}.add .pr{display:flex}
+.hole .pr .coin,nav .pr .coin{width:18px;height:18px;margin-left:-3px;stroke:none}.add .pr,nav .pr{display:flex}
 .add .pl{margin-top:-14%}
 #purse{justify-self:center;display:flex;align-items:center;gap:6px;background:#fff;color:#1d1f21;border-radius:8px;height:28px;padding:0 14px 0 0;font-size:17px;font-weight:600;min-width:96px}
 #purse .coin{width:32px;margin-left:-12px}
@@ -280,7 +280,7 @@ function adopt(x){P={...P,...x.p};P.days??={};S=fix(x.g);park=fix(x.k)||null;his
 /* ---------- Affichage ---------- */
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 let els=[],G={},holes=[],tabs=[];
-const PRIX=300,COIN='<svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12.600" r="11" fill="#c47a00"/><circle cx="12" cy="11.600" r="11" fill="#ffc321"/><circle cx="12" cy="11.600" r="8" fill="#f0a30a"/><path d="M12 5.400l1.900 3.900 4.300.6-3.100 3 .7 4.300-3.800-2-3.800 2 .7-4.300-3.100-3 4.300-.6z" fill="#fff0b0"/></svg>';
+const PRIX=300,PUNDO=10,PMAG=20,COIN='<svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12.600" r="11" fill="#c47a00"/><circle cx="12" cy="11.600" r="11" fill="#ffc321"/><circle cx="12" cy="11.600" r="8" fill="#f0a30a"/><path d="M12 5.400l1.900 3.900 4.300.6-3.100 3 .7 4.300-3.800-2-3.800 2 .7-4.300-3.100-3 4.300-.6z" fill="#fff0b0"/></svg>';
 const STAR='<svg viewBox="0 0 24 24"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.400l-5.900 3.100 1.200-6.500L2.500 9.400l6.600-.9z"/></svg>';
 /* ---------- Effets ---------- */
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
@@ -408,7 +408,7 @@ function paint(){
   const f=S.f.findIndex(f=>f&&f.v==S.C[id].v),i=f>=0?f:e._f;if(i!=null)put(e,FX(i),FY(i),40);else if(e._x==null)put(e,X(0),y1,0)}});
  if(sel)for(const id of group(S,sel))els[id].classList.add('sel');
  const n=$('count');n.textContent=S.st.length;n.hidden=!S.st.length;n.style.display=S.st.length?'':'none';n.style.transform=`translate(${X(M-1)+w-Math.max(29,w*.41)}px,${y0}px)`;
- $('undoB').disabled=!hist.length;$('magB').disabled=!S.mag;$('magT').textContent=S.mag;$('magB').setAttribute('aria-label','Aimant, reste '+S.mag);
+ $('undoB').disabled=!hist.length;$('magB').disabled=!S.mag;$('magT').textContent=S.mag;$('magB').setAttribute('aria-label',`Aimant, ${PMAG} pièces, reste ${S.mag}`);
 }
 let toastT;
 function toast(t,ms=1100){const e=$('toast');e.textContent=t;e.className='on'+(t.length>16?' long':'');clearTimeout(toastT);toastT=setTimeout(()=>e.className=e.className.replace('on',''),ms)}
@@ -458,9 +458,19 @@ function drawCard(){
 /* ---------- Pièces ---------- */
 const bonus=d=>d[0]=='c'?'c':d[1]==S.N?'x':'y';
 const addPlace=(s,k)=>{if(k=='c'){if(s.cols.length==s.N)s.cols.push({d:[],u:[]})}else s[k]=1};
+// Assez de pièces pour ce prix ? Sinon, explique comment en gagner
+function rich(prix,what){
+ if(P.coins>=prix)return true;
+ box(`<h2>Pas assez de pièces</h2><p>Il te manque ${prix-P.coins} pièce${prix-P.coins>1?'s':''} pour ${what}. Chaque partie terminée rapporte ${BASE} pièces, plus jusqu'à ${NOTE} selon la part de coups qu'il te reste (la moitié de tes coups : ${NOTE/2}), et 1 tous les ${PTS} points de score.</p>`,[['Continuer',null,1]]);
+}
+// Demande toujours confirmation avant de retirer des pièces ; « non » est appelé en cas de refus
+function pay(prix,quoi,titre,texte,oui,non){
+ if(!rich(prix,quoi))return;
+ box(`<h2>${titre}</h2><p>${texte}</p><p class="prix">${COIN}${prix} <small>sur ${P.coins}</small></p>`,[[`Payer ${prix} pièces`,()=>{P.coins-=prix;oui()},1],['Non merci',non]]);
+}
 function buy(d,s){
  const k=bonus(d),what=k=='c'?'une colonne':'une place étoile';
- if(P.coins<PRIX){box(`<h2>Pas assez de pièces</h2><p>Il te manque ${PRIX-P.coins} pièces pour acheter ${what}. Chaque partie terminée rapporte ${BASE} pièces, plus jusqu'à ${NOTE} selon la part de coups qu'il te reste (la moitié de tes coups : ${NOTE/2}), et 1 tous les ${PTS} points de score.</p>`,[['Continuer',null,1]]);return}
+ if(!rich(PRIX,'acheter '+what))return;
  box(`<h2>Acheter ${what} ?</h2><p>${k=='c'?"Une colonne vide de plus, pour poser n'importe quelle carte.":'Une case de plus pour poser une carte étoile.'} Elle reste ouverte jusqu'à la fin de la partie.</p><p class="prix">${COIN}${PRIX} <small>sur ${P.coins}</small></p>`,
   [['Acheter',()=>{
    // valable aussi pour les coups annulés : la place payée n'est jamais perdue
@@ -492,8 +502,9 @@ function earn(){
  setTimeout(()=>{coins();beep(880,1175)},870);
 }
 function stuck(){
- const a=[['Annuler quelques coups',()=>{for(let i=0;i<5;i++)undo()}],['Recommencer',()=>restart()]];
- if(S.mag)a.unshift(["Utiliser l'aimant",magnet]);
+ const a=[['Recommencer',()=>restart()]],n=Math.min(5,hist.length,Math.floor(P.coins/PUNDO));
+ if(n)a.unshift([`Annuler ${n>1?n+' coups':'un coup'} (${n*PUNDO} pièces)`,()=>undo(n,stuck)]);
+ if(S.mag&&P.coins>=PMAG)a.unshift([`Utiliser l'aimant (${PMAG} pièces)`,()=>magnet(stuck)]);
  if(P.coins>=PRIX){
   if(S.side&&S.cols.length==S.N)a.unshift([`Acheter une colonne (${PRIX} pièces)`,()=>buy(['c',S.N])]);
   if(!S.x||S.side&&!S.y)a.unshift([`Acheter une place étoile (${PRIX} pièces)`,()=>buy(['f',S.x?S.N+1:S.N])]);
@@ -511,7 +522,11 @@ function tap(p){
  }
  sel=group(S,p).length?p:null;paint();if(sel){beep(380);noPlace(sel)}
 }
-function undo(){if(!hist.length)return;S=hist.pop();dying.clear();$('ban')?.remove();sel=null;touched=true;paint();save();beep(300)}
+function undo(n=1,non){
+ if(!hist.length)return;const t=n>1?n+' coups':'un coup';
+ pay(PUNDO*n,'annuler '+t,`Annuler ${t} ?`,n>1?`Tes ${n} derniers coups sont repris.`:'Ton dernier coup est repris.',()=>back1(n),non);
+}
+function back1(n){while(n--&&hist.length)S=hist.pop();dying.clear();$('ban')?.remove();sel=null;touched=true;paint();save();beep(300)}
 function hint(){
  sel=null;paint();const b=solve(S);
  if(!b){stuck();return}
@@ -521,13 +536,16 @@ function hint(){
  const u=d[0]=='c'?S.cols[d[1]].u:[],t=d[0]=='f'&&S.f[d[1]]?S.f[d[1]].last??S.f[d[1]].id:u[u.length-1];
  glow(t!=null?els[t]:holes.find(([p])=>p[0]==d[0]&&p[1]==d[1])[1]);
 }
-function magnet(){
+function magnet(non){
  if(!S.mag)return;
  const open=S.f.map((f,i)=>f&&{...f,i}).filter(Boolean).sort((a,b)=>(a.n-a.g)-(b.n-b.g))[0];
  const ok=id=>open?S.C[id].v==open.v&&!S.C[id].cat:S.C[id].cat;
  // d'abord les cartes cachées, puis la pioche, puis le reste
  const list=[...S.cols.map(c=>c.d),S.st,...S.w,...S.cols.map(c=>c.u)].find(l=>l.some(ok));
  if(!list)return;
+ pay(PMAG,"utiliser l'aimant","Utiliser l'aimant ?",open?'Il va chercher une carte pour ta case étoile la plus avancée.':'Il va chercher une carte étoile et la pose dans une case.',()=>pull(open,list,ok),non);
+}
+function pull(open,list,ok){
  let id,fin;const sc=S.sc||0;act(()=>{
   id=list.find(ok);list.splice(list.indexOf(id),1);S.cols.forEach(flip);S.mag--;S.nd++;
   if(open){S.sc=(S.sc||0)+1;S.f[open.i].g++;S.f[open.i].last=id;fin=check(S,open.i);if(fin)dying.set(id,{i:open.i,t:open.n+'/'+open.n})}else S.f[0]={v:S.C[id].v,n:S.C[id].n,g:0,id};
@@ -619,7 +637,7 @@ function won(){
  setTimeout(()=>S===W&&box(`<div class="fan"><span>6×2</span><span></span><span>9+3</span><span>12</span></div><h2>${S.day?'Défi':'Niveau '+S.L} réussi</h2><p>Score ${S.sc||0}, en ${n} coups. Série en cours : ${P.streak}.</p>${S.won?`<p class="prix">${COIN}+${S.won} <small>pièces gagnées</small></p>${S.gain?`<p class="det">Partie ${BASE} + coups restants ${S.gain.c} + score ${S.gain.p}</p>`:''}`:''}`,S.day?[['Retour aux niveaux',back,1],['Voir le calendrier',cal]]:[['Niveau suivant',()=>start(S.L+1),1],['Rejouer ce niveau',()=>start(S.L)]]),2050);
 }
 function lost(){
- const L=S;setTimeout(()=>{if(S!==L)return;box('<h2>Plus de coups</h2><p>Il te reste des cartes à ranger. Tu peux continuer gratuitement ; seule ta série repartira de zéro.</p>',[['Ajouter 10 coups',()=>{S.extra+=10;paint();save()},1],['Annuler le dernier coup',undo],['Recommencer',restart]])},350);
+ const L=S;setTimeout(()=>{if(S!==L)return;box('<h2>Plus de coups</h2><p>Il te reste des cartes à ranger. Tu peux continuer gratuitement ; seule ta série repartira de zéro.</p>',[['Ajouter 10 coups',()=>{S.extra+=10;paint();save()},1],...(hist.length&&P.coins>=PUNDO?[[`Annuler le dernier coup (${PUNDO} pièces)`,()=>undo(1,lost)]]:[]),['Recommencer',restart]])},350);
 }
 function rules(next){
  box(`<h2>Comment jouer</h2><ul>
@@ -628,6 +646,7 @@ function rules(next){
 <li>Dans les colonnes, empile les calculs de <b>même résultat</b> pour découvrir les cartes cachées.</li>
 <li>Une colonne vide accepte n'importe quelle carte.</li>
 <li>Une partie terminée rapporte ${BASE} pièces, plus jusqu'à ${NOTE} selon la part de coups qu'il te reste (la moitié : ${NOTE/2}), et 1 tous les ${PTS} points. Avec ${PRIX} pièces, touche un <b>+</b> pour acheter une place.</li>
+<li>Annuler un coup coûte ${PUNDO} pièces, l'aimant ${PMAG}. L'indice est gratuit.</li>
 <li>Sur un niveau difficile, la pioche ouvre 2 cartes à la fois.</li></ul>
 <p>Glisse les cartes, ou touche la carte puis sa destination.</p>`,[["C'est parti",()=>{P.seen=true;save();next&&next()},1]]);
 }
@@ -676,7 +695,8 @@ function transfer(){
    [['Charger',()=>{Object.assign(P,r);P.seen=true;touched=true;start(r.lvl)},1],['Annuler',after]]);
  };
 }
-$('menuB').onclick=menu;$('undoB').onclick=undo;$('hintB').onclick=hint;$('magB').onclick=magnet;
+[['undoB',PUNDO],['magB',PMAG]].forEach(([b,p])=>$(b).insertAdjacentHTML('beforeend',`<span class="pr">${COIN}${p}</span>`));$('undoB').setAttribute('aria-label',`Annuler, ${PUNDO} pièces`);
+$('menuB').onclick=menu;$('undoB').onclick=()=>undo();$('hintB').onclick=hint;$('magB').onclick=()=>magnet();
 
 /* ---------- Démarrage et sauvegarde ---------- */
 function boot(hot){
